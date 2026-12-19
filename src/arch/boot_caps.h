@@ -47,4 +47,4 @@ typedef struct {
 
 void boot_caps_detect(boot_caps_t *caps);
 int boot_framebuffer_primary(boot_framebuffer_t *framebuffer);
-void boot_framebuffer_draw_splash(void);
+void boot_framebuffer_run_ui(void);
