@@ -21,6 +21,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes xorriso
 
+      - name: Install Limine binary release
+        run: |
+          archive="$RUNNER_TEMP/limine-binary.tar.xz"
+          curl --fail --location --silent --show-error \
+            --output "$archive" \
+            https://github.com/limine-bootloader/limine/releases/download/v12.12.0/limine-binary.tar.xz
+          echo "112c67884dcd7c9d3c2305fa039776915ac1bd7d3eb971cb3e744ebb9218ad30  $archive" | sha256sum --check
+          mkdir -p third_party/limine
+          tar -xJf "$archive" --strip-components=1 -C third_party/limine
+
       - name: Install kernel Rust target
         run: rustup target add x86_64-unknown-none
 
