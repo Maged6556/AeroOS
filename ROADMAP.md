@@ -26,8 +26,10 @@ status.
 
 ## v0.2 — memory, read-only files, and interrupt-safe input
 
-- Parse and validate the Limine memory map before allocating physical pages.
-- Add a bounded PMM, kernel stack guard page, and allocation boundary checks.
+- Current status: the Limine memory map is parsed, and a bitmap PMM allocates
+  and frees 4 KiB pages from usable regions below 16 GiB. QEMU verifies a
+  writable HHDM mapping and allocate/free round trip on BIOS and UEFI.
+- Add kernel-stack guard pages and allocation boundary checks.
 - Load a read-only initrd and expose a small VFS read interface for configuration
   and resources.
 - Replace menu polling with interrupt-safe PS/2 input and a fixed ring buffer;

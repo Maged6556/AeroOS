@@ -69,6 +69,10 @@ run_case() {
         cat "$log"
         fail "$name did not pass the polyglot ABI boot check"
     fi
+    if ! grep -q 'AeroOS: PMM allocate/free check passed' "$log"; then
+        cat "$log"
+        fail "$name did not pass the physical memory allocator check"
+    fi
     [[ "$rc" -eq 124 ]] || fail "$name QEMU exited unexpectedly with status $rc"
     echo "PASS: $name (QEMU exit $rc; bounded timeout is expected after kernel halt)"
     cat "$log"

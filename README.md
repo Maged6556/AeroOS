@@ -13,6 +13,7 @@ claim to be a complete operating system or to support physical hardware yet.
 
 - x86_64 kernel entry and linker layout, booted through Limine.
 - IDT exception handlers and a dedicated double-fault stack.
+- Limine memory-map parsing and a physical page allocator, capped at 16 GiB.
 - Early COM1 serial diagnostics and boot capability probes.
 - Framebuffer menu with keyboard navigation and PS/2 mouse input polling.
 - Freestanding C and C++, a `no_std` Rust static library, and x86_64 assembly.
@@ -20,7 +21,7 @@ claim to be a complete operating system or to support physical hardware yet.
 - A bounded configuration parser with safe defaults. The boot path does not
   yet load `config/aero.conf`.
 - No Ring 3 applications, syscall interface, process isolation, scheduler,
-  VFS, or physical page allocator yet.
+  or VFS yet.
 - The menu is a kernel interface, not a user-space desktop or application suite.
 - No physical hardware has been tested; see [docs/HCL.md](docs/HCL.md).
 

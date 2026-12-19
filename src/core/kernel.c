@@ -4,6 +4,7 @@
 #include "abi/polyglot_abi.h"
 #include "core/aero_conf.h"
 #include "core/panic.h"
+#include "mm/pmm.h"
 
 static void serial_write_u32(uint32_t value)
 {
@@ -41,6 +42,8 @@ void kernel_main(void)
     int32_t utf8_status;
     uint32_t cpp_flags;
     uint64_t boot_tsc;
+    uintptr_t pmm_test_page;
+    int pmm_ready;
     aero_config_t config;
     int serial_ready;
 
@@ -48,6 +51,31 @@ void kernel_main(void)
     if (serial_ready)
         serial_com1_write("AeroOS: early COM1 boot log\r\n");
     arch_interrupts_init();
+    pmm_ready = pmm_init();
+    if (pmm_ready && serial_ready) {
+        volatile uint64_t *test_mapping;
+        uint64_t saved_value;
+        int mapping_ok;
+
+        serial_com1_write("AeroOS: PMM free pages=");
+        serial_write_u32((uint32_t)pmm_free_pages());
+        serial_com1_write("\r\n");
+        pmm_test_page = pmm_alloc_page();
+        test_mapping = (volatile uint64_t *)pmm_phys_to_virt(pmm_test_page);
+        mapping_ok = 0;
+        if (pmm_test_page != 0 && test_mapping != 0) {
+            saved_value = *test_mapping;
+            *test_mapping = 0xa3e05afe12345678ull;
+            mapping_ok = *test_mapping == 0xa3e05afe12345678ull;
+            *test_mapping = saved_value;
+        }
+        if (mapping_ok && pmm_free_page(pmm_test_page))
+            serial_com1_write("AeroOS: PMM allocate/free check passed\r\n");
+        else
+            serial_com1_write("AeroOS: PMM allocate/free check failed\r\n");
+    } else if (serial_ready) {
+        serial_com1_write("AeroOS: PMM unavailable\r\n");
+    }
 #ifdef AERO_EXCEPTION_TEST
     __asm__ volatile("ud2");
 #endif
@@ -69,7 +97,7 @@ void kernel_main(void)
             serial_com1_write("AeroOS: firmware=UEFI\r\n");
         serial_write_status("AeroOS: LFB", caps.has_lfb,
                             (caps.known & BOOT_CAP_FRAMEBUFFER) != 0);
-        serial_write_status("AeroOS: memory map", 0, 0);
+        serial_write_status("AeroOS: memory map", (uint8_t)pmm_ready, 1);
         serial_write_status("AeroOS: IOMMU", 0,
                             (caps.known & BOOT_CAP_IOMMU) != 0);
         serial_com1_write("AeroOS: aero.conf not loaded; safe defaults active (default_drop=");

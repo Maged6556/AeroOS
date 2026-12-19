@@ -12,6 +12,7 @@ flowchart TD
     E --> I[GDT TSS and IDT setup]
     I --> K[kernel_main]
     K --> B[boot_caps CPUID and Limine framebuffer probe]
+    K --> M[Limine memory map and bitmap PMM]
     K --> C[COM1 diagnostics]
     K --> P[polyglot ABI smoke calls]
     K --> U[polled framebuffer menu]
@@ -29,7 +30,9 @@ The kernel installs exception gates for CPU vectors 0 through 31. A TSS
 provides a dedicated IST stack for double faults. Maskable interrupts remain
 disabled; keyboard and PS/2 mouse input are polled by the menu. There is no
 Ring 3 transition, syscall interface, process address space, scheduler, VFS,
-physical page allocator, or user-pointer copy boundary. Limine copies
+virtual memory manager, or user-pointer copy boundary. The bootstrap physical
+page allocator tracks usable memory below 16 GiB with a bitmap; it is not yet
+used for page tables or general kernel allocations. Limine copies
 `config/aero.conf` into the ISO, but the kernel does not load that file.
 `aero_conf_parse` is a host/kernel parser with safe defaults; boot-time
 configuration activation remains future work.
