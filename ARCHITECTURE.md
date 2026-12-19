@@ -13,6 +13,7 @@ flowchart TD
     I --> K[kernel_main]
     K --> B[boot_caps CPUID and Limine framebuffer probe]
     K --> M[Limine memory map and bitmap PMM]
+    K --> F[read-only USTAR initrd and VFS]
     K --> C[COM1 diagnostics]
     K --> P[polyglot ABI smoke calls]
     K --> U[polled framebuffer menu]
@@ -32,10 +33,10 @@ disabled; keyboard and PS/2 mouse input are polled by the menu. There is no
 Ring 3 transition, syscall interface, process address space, scheduler, VFS,
 virtual memory manager, or user-pointer copy boundary. The bootstrap physical
 page allocator tracks usable memory below 16 GiB with a bitmap; it is not yet
-used for page tables or general kernel allocations. Limine copies
-`config/aero.conf` into the ISO, but the kernel does not load that file.
-`aero_conf_parse` is a host/kernel parser with safe defaults; boot-time
-configuration activation remains future work.
+used for page tables or general kernel allocations. The kernel mounts a
+read-only USTAR archive from a Limine module and reads `/etc/aero.conf` through
+a bounded VFS API. `aero_conf_parse` rejects malformed input and retains safe
+defaults.
 
 ## Existing policy and IPC code
 

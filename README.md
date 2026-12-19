@@ -14,14 +14,15 @@ claim to be a complete operating system or to support physical hardware yet.
 - x86_64 kernel entry and linker layout, booted through Limine.
 - IDT exception handlers and a dedicated double-fault stack.
 - Limine memory-map parsing and a physical page allocator, capped at 16 GiB.
+- Read-only USTAR initrd and VFS; boot loads `aero.conf` from `/etc`.
 - Early COM1 serial diagnostics and boot capability probes.
 - Framebuffer menu with keyboard navigation and PS/2 mouse input polling.
 - Freestanding C and C++, a `no_std` Rust static library, and x86_64 assembly.
 - Host-side contract tests for policy, clipboard, and configuration code.
-- A bounded configuration parser with safe defaults. The boot path does not
-  yet load `config/aero.conf`.
+- A bounded configuration parser loaded from a read-only initrd with safe
+  defaults when the module or configuration is invalid.
 - No Ring 3 applications, syscall interface, process isolation, scheduler,
-  or VFS yet.
+  or writable filesystem yet.
 - The menu is a kernel interface, not a user-space desktop or application suite.
 - No physical hardware has been tested; see [docs/HCL.md](docs/HCL.md).
 

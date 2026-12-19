@@ -32,6 +32,7 @@ PANIC_KERNEL := build/aero-kernel-panic
 PANIC_ISO := build/aero-panic-test.iso
 EXCEPTION_KERNEL := build/aero-kernel-exception-test
 EXCEPTION_ISO := build/aero-exception-test.iso
+INITRD_ARCHIVE := build/aero-initrd.tar
 
 .PHONY: all iso clean rust-lib test-host panic-test-iso exception-test-iso
 
@@ -45,6 +46,7 @@ $(KERNEL): $(OBJS) $(RUST_LIB) linker.ld
 
 src/core/kernel.o: src/abi/polyglot_abi.h src/core/aero_conf.h src/core/panic.h src/arch/interrupts.h
 src/arch/interrupts.o: src/arch/interrupts.h src/core/panic.h
+src/core/kernel.o: src/arch/boot_modules.h src/fs/vfs.h src/mm/pmm.h
 src/sys/deep_freeze.o: src/ipc/clip_ipc.h
 src/ipc/clip_ipc.o: src/ipc/clip_ipc.h src/sec/app_gate.h
 src/sec/app_gate.o: src/sec/app_gate.h
@@ -60,11 +62,11 @@ rust-lib: $(RUST_LIB)
 HOST_TEST := build/host-contracts
 HOST_TEST_SRCS := tests/host/contracts.c src/sec/app_gate.c src/ui/kid_lock.c \
 		  src/sys/deep_freeze.c src/core/display_policy.c src/core/aero_conf.c \
-		  src/ipc/clip_ipc.c
+		  src/ipc/clip_ipc.c src/fs/vfs.c
 
 $(HOST_TEST): $(HOST_TEST_SRCS) src/ipc/agent_ipc.h src/ipc/clip_ipc.h \
 		  src/sec/app_gate.h src/sys/deep_freeze.h src/ui/kid_lock.h \
-		  src/core/aero_conf.h src/core/display_policy.h
+		  src/core/aero_conf.h src/core/display_policy.h src/fs/vfs.h
 	@mkdir -p build
 	$(HOSTCC) $(HOST_CFLAGS) -o $@ $(HOST_TEST_SRCS)
 
@@ -76,7 +78,14 @@ $(RUST_LIB): $(RUST_DIR)/Cargo.toml $(RUST_DIR)/src/lib.rs
 	RUSTFLAGS="$(RUSTFLAGS)" $(CARGO) build --manifest-path $(RUST_DIR)/Cargo.toml --release --target $(RUST_TARGET)
 	@test -f "$@" || { echo "Rust build did not produce $@" >&2; exit 1; }
 
-iso: $(KERNEL)
+$(INITRD_ARCHIVE): config/aero.conf config/os-release
+	rm -rf build/initrd-root
+	mkdir -p build/initrd-root/etc
+	cp config/aero.conf build/initrd-root/etc/aero.conf
+	cp config/os-release build/initrd-root/etc/os-release
+	tar --format=ustar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C build/initrd-root -cf $@ etc
+
+iso: $(KERNEL) $(INITRD_ARCHIVE)
 	@test -f "$(LIMINE_DIR)/limine-bios-cd.bin" || { echo "missing $(LIMINE_DIR)/limine-bios-cd.bin; set LIMINE_DIR to a Limine binary release" >&2; exit 1; }
 	@test -f "$(LIMINE_DIR)/limine-uefi-cd.bin" || { echo "missing $(LIMINE_DIR)/limine-uefi-cd.bin; set LIMINE_DIR to a Limine binary release" >&2; exit 1; }
 	@test -f "$(LIMINE_DIR)/limine-bios.sys" || { echo "missing $(LIMINE_DIR)/limine-bios.sys; set LIMINE_DIR to a Limine binary release" >&2; exit 1; }
@@ -85,6 +94,7 @@ iso: $(KERNEL)
 	rm -rf $(ISO_STAGE)
 	mkdir -p $(ISO_STAGE)/boot/limine $(ISO_STAGE)/EFI/BOOT
 	cp $(KERNEL) $(ISO_STAGE)/boot/aero-kernel
+	cp $(INITRD_ARCHIVE) $(ISO_STAGE)/boot/aero-initrd.tar
 	cp config/aero.conf $(ISO_STAGE)/boot/aero.conf
 	cp iso/boot/limine/limine.conf $(ISO_STAGE)/boot/limine/limine.conf
 	cp $(LIMINE_DIR)/limine-bios-cd.bin $(ISO_STAGE)/boot/limine/
@@ -130,4 +140,6 @@ clean:
 	rm -rf $(ISO_STAGE)
 	rm -rf build/panic-iso-root
 	rm -rf build/exception-iso-root
+	rm -rf build/initrd-root
+	rm -f $(INITRD_ARCHIVE)
 	rm -rf $(RUST_DIR)/target

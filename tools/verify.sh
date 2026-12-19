@@ -73,6 +73,10 @@ run_case() {
         cat "$log"
         fail "$name did not pass the physical memory allocator check"
     fi
+    if ! grep -q 'AeroOS: config loaded from read-only initrd' "$log"; then
+        cat "$log"
+        fail "$name did not load configuration through the read-only VFS"
+    fi
     [[ "$rc" -eq 124 ]] || fail "$name QEMU exited unexpectedly with status $rc"
     echo "PASS: $name (QEMU exit $rc; bounded timeout is expected after kernel halt)"
     cat "$log"

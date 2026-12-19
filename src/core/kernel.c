@@ -1,9 +1,11 @@
 #include "arch/boot_caps.h"
+#include "arch/boot_modules.h"
 #include "arch/interrupts.h"
 #include "arch/serial.h"
 #include "abi/polyglot_abi.h"
 #include "core/aero_conf.h"
 #include "core/panic.h"
+#include "fs/vfs.h"
 #include "mm/pmm.h"
 
 static void serial_write_u32(uint32_t value)
@@ -45,6 +47,10 @@ void kernel_main(void)
     uintptr_t pmm_test_page;
     int pmm_ready;
     aero_config_t config;
+    vfs_file_t config_file;
+    const void *initrd_address;
+    uint64_t initrd_size;
+    int config_loaded;
     int serial_ready;
 
     serial_ready = serial_com1_init();
@@ -76,6 +82,21 @@ void kernel_main(void)
     } else if (serial_ready) {
         serial_com1_write("AeroOS: PMM unavailable\r\n");
     }
+    aero_config_defaults(&config);
+    config_loaded = 0;
+    if (boot_module_find("aero-initrd", &initrd_address, &initrd_size) &&
+        initrd_size <= (uint64_t)SIZE_MAX &&
+        vfs_mount_ustar(initrd_address, (size_t)initrd_size) &&
+        vfs_read_file("/etc/aero.conf", &config_file) &&
+        config_file.size <= AERO_CONF_MAX_BYTES &&
+        aero_conf_parse(config_file.data, config_file.size, &config) == 0)
+        config_loaded = 1;
+    if (serial_ready) {
+        if (config_loaded)
+            serial_com1_write("AeroOS: config loaded from read-only initrd\r\n");
+        else
+            serial_com1_write("AeroOS: config unavailable or invalid; safe defaults active\r\n");
+    }
 #ifdef AERO_EXCEPTION_TEST
     __asm__ volatile("ud2");
 #endif
@@ -83,7 +104,6 @@ void kernel_main(void)
     aero_panic("intentional panic test", 0, 0, 0);
 #endif
     boot_caps_detect(&caps);
-    aero_config_defaults(&config);
     rust_abi = aero_rust_abi_version();
     utf8_status = aero_rust_validate_utf8_len(utf8_probe, sizeof(utf8_probe));
     cpp_flags = aero_cpp_policy_flags(0, 0, 0);
@@ -100,9 +120,9 @@ void kernel_main(void)
         serial_write_status("AeroOS: memory map", (uint8_t)pmm_ready, 1);
         serial_write_status("AeroOS: IOMMU", 0,
                             (caps.known & BOOT_CAP_IOMMU) != 0);
-        serial_com1_write("AeroOS: aero.conf not loaded; safe defaults active (default_drop=");
+        serial_com1_write("AeroOS: default_drop=");
         serial_write_u32(config.default_drop);
-        serial_com1_write(")\r\n");
+        serial_com1_write("\r\n");
         if (caps.has_lfb == 0)
             serial_com1_write("AeroOS: framebuffer fallback=serial console\r\n");
         if (rust_abi != AERO_RUST_ABI_VERSION || utf8_status != 0 || cpp_flags != 0)

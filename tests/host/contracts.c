@@ -3,6 +3,7 @@
 
 #include "core/aero_conf.h"
 #include "core/display_policy.h"
+#include "fs/vfs.h"
 #include "ipc/agent_ipc.h"
 #include "ipc/clip_ipc.h"
 #include "sec/app_gate.h"
@@ -124,6 +125,39 @@ static int test_config_rejects_to_defaults(void)
     return 0;
 }
 
+static int test_vfs_ustar(void)
+{
+    uint8_t archive[3u * 512u] = {0};
+    uint8_t *header = archive;
+    const char payload[] = "abc";
+    char checksum[7];
+    unsigned sum = 0;
+    vfs_file_t file = {0};
+
+    memcpy(header, "etc/test.txt", 12u);
+    memcpy(header + 124u, "00000000003", 11u);
+    memcpy(header + 257u, "ustar", 5u);
+    memset(header + 148u, ' ', 8u);
+    for (size_t i = 0; i < 512u; ++i)
+        sum += header[i];
+    (void)snprintf(checksum, sizeof(checksum), "%06o", sum);
+    memcpy(header + 148u, checksum, 6u);
+    header[154u] = 0;
+    header[155u] = ' ';
+    memcpy(archive + 512u, payload, sizeof(payload) - 1u);
+
+    CHECK(vfs_mount_ustar(archive, sizeof(archive)) == 1);
+    CHECK(vfs_file_count() == 1u);
+    CHECK(vfs_read_file("/etc/test.txt", &file) == 1);
+    CHECK(file.size == 3u && memcmp(file.data, payload, 3u) == 0);
+    CHECK(vfs_read_file("/etc/missing", &file) == 0);
+
+    header[0] ^= 1u;
+    CHECK(vfs_mount_ustar(archive, sizeof(archive)) == 0);
+    CHECK(vfs_file_count() == 0u);
+    return 0;
+}
+
 static int test_clipboard(void)
 {
     static const uint8_t text[] = "safe clipboard";
@@ -200,6 +234,7 @@ int main(void)
     CHECK(test_deep_freeze() == 0);
     CHECK(test_display_policy() == 0);
     CHECK(test_config_rejects_to_defaults() == 0);
+    CHECK(test_vfs_ustar() == 0);
     CHECK(test_clipboard() == 0);
     puts("host contracts: all checks passed");
     return 0;
