@@ -1,0 +1,74 @@
+# AeroOS architecture snapshot
+
+This document describes the checked-in implementation, not the longer-term
+design. The current tree is an early x86_64 kernel skeleton booted by Limine.
+
+## Boot and trust boundaries
+
+```mermaid
+flowchart TD
+    FW[BIOS or UEFI] --> L[Limine]
+    L --> E[_start: Ring 0 entry]
+    E --> K[kernel_main]
+    K --> B[boot_caps CPUID and Limine framebuffer probe]
+    K --> C[COM1 diagnostics]
+    K --> P[polyglot ABI smoke calls]
+    K --> H[halt loop]
+    K -. not wired at boot .-> F[aero.conf parser and defaults]
+    U[Future Ring 3 applications] -. no syscall boundary yet .-> G[app_gate policy]
+```
+
+`entry.S` establishes a kernel stack and calls C code. The linker script places
+text, read-only data, and writable data in separate ELF load segments. This is
+an ELF-level W^X layout; page-table enforcement has not been implemented or
+verified.
+
+The kernel currently has no IDT, Ring 3 transition, syscall interface, process
+address spaces, scheduler, VFS, physical page allocator, or user-pointer copy
+boundary. Limine copies `config/aero.conf` into the ISO, but the kernel does not
+load that file. `aero_conf_parse` is a host/kernel parser with safe defaults;
+boot-time configuration activation remains future work.
+
+## Existing policy and IPC code
+
+- `app_gate_admit` defaults to granting no capabilities. It has no identity
+  database or policy source that can issue a nonzero grant.
+- `kid_lock`, `deep_freeze`, display policy, and clipboard IPC are bounded C
+  policy modules. They are not yet exposed through a user/kernel ABI.
+- Clipboard callers must be trusted kernel code. Its cap mask, app identity,
+  mode values, and validated kernel buffers must come from a future dispatcher.
+- Rust is a `no_std` static library; C++ is freestanding with exceptions and
+  RTTI disabled; the TSC helper is x86_64 assembly. The kernel calls their C ABI
+  hooks during its boot smoke check.
+- COM1 is the available early diagnostic path. A general exception/IDT panic
+  path and persistent crash records are not implemented.
+
+## Optional feature path
+
+```mermaid
+flowchart LR
+    CONF[aero.conf] --> PARSE[bounded parser]
+    PARSE -->|valid| CFG[config snapshot]
+    PARSE -->|invalid or absent| SAFE[safe defaults]
+    CFG --> CAPS[probe capabilities]
+    SAFE --> CAPS
+    CAPS --> POLICY[resolve optional policy]
+    POLICY --> FB[feature or documented fallback]
+```
+
+The parser already rejects malformed values, duplicate keys, and inputs larger
+than 16 KiB. In the current boot path only the defaults initializer runs; the
+file loader and policy application still need to be connected.
+
+## Build and verification
+
+`make test-host` exercises policy contracts on the host. `tools/verify.sh`
+defines the intended ISO and QEMU matrix. An actual run requires the Rust target,
+Limine binaries, QEMU, and OVMF. No physical hardware compatibility is claimed
+until a result is recorded in [docs/HCL.md](docs/HCL.md).
+
+`tools/aero-lint config/aero.conf` validates the current config format.
+Application package manifests do not have a defined on-disk format yet, so the
+linter does not claim to audit package permissions. `tools/fuzz-host.sh` runs
+bounded deterministic malformed-input passes over the config parser and
+clipboard API under ASan/UBSan; no USTAR or Arabic shaping parser exists yet.

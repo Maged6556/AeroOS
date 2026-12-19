@@ -1,0 +1,86 @@
+#include "arch/boot_caps.h"
+#include "arch/serial.h"
+#include "abi/polyglot_abi.h"
+#include "core/aero_conf.h"
+#include "core/panic.h"
+
+static void serial_write_u32(uint32_t value)
+{
+    char digits[10];
+    uint32_t count = 0;
+
+    do {
+        digits[count++] = (char)('0' + value % 10u);
+        value /= 10u;
+    } while (value != 0 && count < sizeof(digits));
+
+    while (count != 0) {
+        char text[2] = {digits[--count], '\0'};
+        serial_com1_write(text);
+    }
+}
+
+static void serial_write_status(const char *name, uint8_t available,
+                                uint8_t known)
+{
+    serial_com1_write(name);
+    if (known == 0)
+        serial_com1_write("=unknown\r\n");
+    else if (available != 0)
+        serial_com1_write("=yes\r\n");
+    else
+        serial_com1_write("=no (fallback)\r\n");
+}
+
+void kernel_main(void)
+{
+    boot_caps_t caps;
+    static const uint8_t utf8_probe[] = {0x41u, 0xc2u, 0xa2u};
+    uint32_t rust_abi;
+    int32_t utf8_status;
+    uint32_t cpp_flags;
+    uint64_t boot_tsc;
+    aero_config_t config;
+    int serial_ready;
+
+    serial_ready = serial_com1_init();
+    if (serial_ready)
+        serial_com1_write("AeroOS: early COM1 boot log\r\n");
+#ifdef AERO_PANIC_TEST
+    aero_panic("intentional panic test", 0, 0, 0);
+#endif
+    boot_caps_detect(&caps);
+    aero_config_defaults(&config);
+    rust_abi = aero_rust_abi_version();
+    utf8_status = aero_rust_validate_utf8_len(utf8_probe, sizeof(utf8_probe));
+    cpp_flags = aero_cpp_policy_flags(0, 0, 0);
+    boot_tsc = aero_asm_rdtsc_raw();
+
+    if (serial_ready) {
+        serial_com1_write("AeroOS: kernel_main reached\r\n");
+        if (caps.firmware_known != 0 && caps.firmware == AERO_FW_BIOS)
+            serial_com1_write("AeroOS: firmware=BIOS\r\n");
+        else if (caps.firmware_known != 0 && caps.firmware == AERO_FW_UEFI)
+            serial_com1_write("AeroOS: firmware=UEFI\r\n");
+        serial_write_status("AeroOS: LFB", caps.has_lfb,
+                            (caps.known & BOOT_CAP_FRAMEBUFFER) != 0);
+        serial_write_status("AeroOS: memory map", 0, 0);
+        serial_write_status("AeroOS: IOMMU", 0,
+                            (caps.known & BOOT_CAP_IOMMU) != 0);
+        serial_com1_write("AeroOS: aero.conf not loaded; safe defaults active (default_drop=");
+        serial_write_u32(config.default_drop);
+        serial_com1_write(")\r\n");
+        if (caps.has_lfb == 0)
+            serial_com1_write("AeroOS: framebuffer fallback=serial console\r\n");
+        if (rust_abi != AERO_RUST_ABI_VERSION || utf8_status != 0 || cpp_flags != 0)
+            serial_com1_write("AeroOS: polyglot ABI check failed\r\n");
+        else
+            serial_com1_write("AeroOS: polyglot C ABI ready\r\n");
+    }
+
+    (void)boot_tsc;
+
+    for (;;) {
+        __asm__ volatile("cli; hlt");
+    }
+}
