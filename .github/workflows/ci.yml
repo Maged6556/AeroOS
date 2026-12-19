@@ -40,5 +40,13 @@ jobs:
       - name: Build bootable ISO
         run: make -j2 iso
 
+      - name: Upload bootable ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: aero-os-iso
+          path: aero-os.iso
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Run host contract checks
         run: make test-host
