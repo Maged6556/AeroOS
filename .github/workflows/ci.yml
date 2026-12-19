@@ -1,0 +1,31 @@
+name: AeroOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ISO tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xorriso
+
+      - name: Install kernel Rust target
+        run: rustup target add x86_64-unknown-none
+
+      - name: Build bootable ISO
+        run: make -j2 iso
+
+      - name: Run host contract checks
+        run: make test-host
