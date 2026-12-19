@@ -15,6 +15,8 @@ claim to be a complete operating system or to support physical hardware yet.
 - IDT exception handlers and a dedicated double-fault stack.
 - Limine memory-map parsing and a physical page allocator, capped at 16 GiB.
 - Read-only USTAR initrd and VFS; boot loads `aero.conf` from `/etc`.
+- PCI bus enumeration with VMware vendor-device counting; enumeration is not
+  the same as having a driver for every device.
 - Early COM1 serial diagnostics and boot capability probes.
 - Framebuffer menu with keyboard navigation and PS/2 mouse input polling.
 - Freestanding C and C++, a `no_std` Rust static library, and x86_64 assembly.

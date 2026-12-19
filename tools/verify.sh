@@ -77,6 +77,10 @@ run_case() {
         cat "$log"
         fail "$name did not load configuration through the read-only VFS"
     fi
+    if ! grep -Eq 'AeroOS: PCI devices discovered=[1-9][0-9]*' "$log"; then
+        cat "$log"
+        fail "$name did not discover PCI devices"
+    fi
     [[ "$rc" -eq 124 ]] || fail "$name QEMU exited unexpectedly with status $rc"
     echo "PASS: $name (QEMU exit $rc; bounded timeout is expected after kernel halt)"
     cat "$log"

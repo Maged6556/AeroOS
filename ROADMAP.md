@@ -31,6 +31,10 @@ status.
   writable HHDM mapping and allocate/free round trip on BIOS and UEFI.
 - Add kernel-stack guard pages and allocation boundary checks.
 - Expand the read-only VFS beyond the current USTAR boot archive.
+- Current status: PCI configuration space is enumerated at boot and VMware
+  vendor devices are counted. This discovers hardware; it does not bind a
+  device driver yet. Bring-up target: VMware virtual display, storage, network,
+  and input, followed by VirtIO devices for portable QEMU testing.
 - Replace menu polling with interrupt-safe PS/2 input and a fixed ring buffer;
   keep parsing and command execution outside IRQ context.
 - Extend the framebuffer menu into a console with dirty-rectangle updates and

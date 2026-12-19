@@ -5,6 +5,7 @@
 #include "abi/polyglot_abi.h"
 #include "core/aero_conf.h"
 #include "core/panic.h"
+#include "dev/pci.h"
 #include "fs/vfs.h"
 #include "mm/pmm.h"
 
@@ -45,6 +46,9 @@ void kernel_main(void)
     uint32_t cpp_flags;
     uint64_t boot_tsc;
     uintptr_t pmm_test_page;
+    pci_device_t pci_devices[128];
+    size_t pci_device_count;
+    size_t pci_vmware_count;
     int pmm_ready;
     aero_config_t config;
     vfs_file_t config_file;
@@ -96,6 +100,21 @@ void kernel_main(void)
             serial_com1_write("AeroOS: config loaded from read-only initrd\r\n");
         else
             serial_com1_write("AeroOS: config unavailable or invalid; safe defaults active\r\n");
+    }
+    pci_device_count = pci_scan(pci_devices,
+                                sizeof(pci_devices) / sizeof(pci_devices[0]));
+    pci_vmware_count = 0;
+    for (size_t i = 0; i < pci_device_count &&
+                       i < sizeof(pci_devices) / sizeof(pci_devices[0]); ++i) {
+        if (pci_devices[i].vendor_id == 0x15adu)
+            ++pci_vmware_count;
+    }
+    if (serial_ready) {
+        serial_com1_write("AeroOS: PCI devices discovered=");
+        serial_write_u32((uint32_t)pci_device_count);
+        serial_com1_write(" (VMware=");
+        serial_write_u32((uint32_t)pci_vmware_count);
+        serial_com1_write(")\r\n");
     }
 #ifdef AERO_EXCEPTION_TEST
     __asm__ volatile("ud2");
