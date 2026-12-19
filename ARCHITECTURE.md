@@ -23,17 +23,20 @@ flowchart TD
 ```
 
 `entry.S` establishes a kernel stack and calls C code. The linker script places
-text, read-only data, and writable data in separate ELF load segments. This is
-an ELF-level W^X layout; page-table enforcement has not been implemented or
-verified.
+text, read-only data, and writable data in separate ELF load segments. At
+startup, `vmm_init` clones the active Limine PML4, preserves boot mappings, and
+installs the new root. The initial VMM maps and unmaps 4 KiB pages in its
+reserved PML4 slot and invalidates the local TLB entry. W^X enforcement,
+large-page splitting, per-process roots, and SMP-safe TLB shootdowns are not
+implemented.
 
 The kernel installs exception gates for CPU vectors 0 through 31. A TSS
 provides a dedicated IST stack for double faults. Maskable interrupts remain
 disabled; keyboard and PS/2 mouse input are polled by the menu. There is no
-Ring 3 transition, syscall interface, process address space, scheduler, VFS,
-virtual memory manager, or user-pointer copy boundary. The bootstrap physical
-page allocator tracks usable memory below 16 GiB with a bitmap; it is not yet
-used for page tables or general kernel allocations. The kernel mounts a
+Ring 3 transition, syscall interface, process address space, scheduler, or
+user-pointer copy boundary. The bootstrap physical
+page allocator tracks usable memory below 16 GiB with a bitmap and supplies
+physical pages for the VMM root and page tables. The kernel mounts a
 read-only USTAR archive from a Limine module and reads `/etc/aero.conf` through
 a bounded VFS API. `aero_conf_parse` rejects malformed input and retains safe
 defaults.
@@ -67,8 +70,10 @@ flowchart LR
 ```
 
 The parser already rejects malformed values, duplicate keys, and inputs larger
-than 16 KiB. In the current boot path only the defaults initializer runs; the
-file loader and policy application still need to be connected.
+than 16 KiB. The boot path loads `/etc/aero.conf` from the initrd and falls
+back to safe defaults if it is absent or invalid. A VMM smoke test maps a fresh
+physical page, writes and reads a marker through the virtual address, then
+unmaps it.
 
 ## Build and verification
 

@@ -8,6 +8,7 @@
 #include "dev/pci.h"
 #include "fs/vfs.h"
 #include "mm/pmm.h"
+#include "mm/vmm.h"
 
 static void serial_write_u32(uint32_t value)
 {
@@ -50,6 +51,7 @@ void kernel_main(void)
     size_t pci_device_count;
     size_t pci_vmware_count;
     int pmm_ready;
+    int vmm_ready;
     aero_config_t config;
     vfs_file_t config_file;
     const void *initrd_address;
@@ -85,6 +87,26 @@ void kernel_main(void)
             serial_com1_write("AeroOS: PMM allocate/free check failed\r\n");
     } else if (serial_ready) {
         serial_com1_write("AeroOS: PMM unavailable\r\n");
+    }
+    vmm_ready = pmm_ready && vmm_init();
+    if (vmm_ready) {
+        uintptr_t test_page = pmm_alloc_page();
+        uintptr_t test_address = vmm_test_address();
+        volatile uint64_t *mapped = (volatile uint64_t *)test_address;
+        int map_ok = test_page != 0 &&
+                     vmm_map_page(test_address, test_page, VMM_PAGE_WRITABLE);
+        if (map_ok) {
+            *mapped = 0x564d4d5f54455354ull;
+            map_ok = *mapped == 0x564d4d5f54455354ull;
+            map_ok = vmm_unmap_page(test_address) && map_ok;
+        }
+        if (test_page != 0)
+            (void)pmm_free_page(test_page);
+        if (serial_ready)
+            serial_com1_write(map_ok ? "AeroOS: VMM map/unmap check passed\r\n"
+                                     : "AeroOS: VMM map/unmap check failed\r\n");
+    } else if (serial_ready) {
+        serial_com1_write("AeroOS: VMM unavailable\r\n");
     }
     aero_config_defaults(&config);
     config_loaded = 0;

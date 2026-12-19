@@ -29,6 +29,10 @@ status.
 - Current status: the Limine memory map is parsed, and a bitmap PMM allocates
   and frees 4 KiB pages from usable regions below 16 GiB. QEMU verifies a
   writable HHDM mapping and allocate/free round trip on BIOS and UEFI.
+- Current status: an initial VMM clones Limine's active PML4, preserving boot
+  mappings, and maps/unmaps 4 KiB pages in a reserved slot. BIOS, UEFI, and
+  32 MiB QEMU boots verify the mapping round trip. W^X, guard pages, large-page
+  splitting, per-process roots, and SMP TLB coordination remain future work.
 - Add kernel-stack guard pages and allocation boundary checks.
 - Expand the read-only VFS beyond the current USTAR boot archive.
 - Current status: PCI configuration space is enumerated at boot and VMware

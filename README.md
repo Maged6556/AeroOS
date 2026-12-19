@@ -14,6 +14,8 @@ claim to be a complete operating system or to support physical hardware yet.
 - x86_64 kernel entry and linker layout, booted through Limine.
 - IDT exception handlers and a dedicated double-fault stack.
 - Limine memory-map parsing and a physical page allocator, capped at 16 GiB.
+- Initial VMM that clones the boot PML4 and maps/unmaps 4 KiB pages in a
+  reserved virtual address range; it does not yet provide process isolation.
 - Read-only USTAR initrd and VFS; boot loads `aero.conf` from `/etc`.
 - PCI bus enumeration with VMware vendor-device counting; enumeration is not
   the same as having a driver for every device.
@@ -71,8 +73,8 @@ malformed-input harness is available as `tools/fuzz-host.sh`.
 ## Configuration
 
 The sample file is [config/aero.conf](config/aero.conf). It documents options
-accepted by the current bounded parser. Configuration parsing is implemented,
-but the kernel does not yet load or apply this file during boot. See
+accepted by the current bounded parser. The kernel loads this file from the
+initrd during boot and keeps safe defaults if it is absent or invalid. See
 [docs/HCL.md](docs/HCL.md) for the physical hardware test record.
 
 ## License and third-party code

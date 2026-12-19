@@ -73,6 +73,10 @@ run_case() {
         cat "$log"
         fail "$name did not pass the physical memory allocator check"
     fi
+    if ! grep -q 'AeroOS: VMM map/unmap check passed' "$log"; then
+        cat "$log"
+        fail "$name did not pass the virtual memory map/unmap check"
+    fi
     if ! grep -q 'AeroOS: config loaded from read-only initrd' "$log"; then
         cat "$log"
         fail "$name did not load configuration through the read-only VFS"
