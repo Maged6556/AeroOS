@@ -98,4 +98,22 @@ fi
 echo "PASS: intentional panic printed reason, RIP, CR2, and error code"
 cat "$PANIC_LOG"
 
+make exception-test-iso || fail "could not build intentional exception-test ISO"
+EXCEPTION_LOG="build/qemu-exception.serial.log"
+EXCEPTION_ISO="build/aero-exception-test.iso"
+rm -f "$EXCEPTION_LOG"
+timeout --foreground 15s "$QEMU" -machine q35 -m 128M \
+    -cdrom "$EXCEPTION_ISO" -boot order=d -display none -monitor none \
+    -no-reboot -no-shutdown -serial "file:$EXCEPTION_LOG"
+EXCEPTION_RC=$?
+if ! grep -q 'AeroOS PANIC: Invalid opcode' "$EXCEPTION_LOG" 2>/dev/null || \
+   ! grep -Eq 'RIP=0x[0-9a-fA-F]{16}' "$EXCEPTION_LOG" 2>/dev/null; then
+    echo "QEMU exception-test exit status: $EXCEPTION_RC"
+    [[ -f "$EXCEPTION_LOG" ]] && cat "$EXCEPTION_LOG"
+    fail "invalid-opcode exception was not reported through the IDT"
+fi
+[[ "$EXCEPTION_RC" -eq 124 ]] || fail "exception-test QEMU exited unexpectedly with status $EXCEPTION_RC"
+echo "PASS: invalid-opcode exception printed a panic diagnostic"
+cat "$EXCEPTION_LOG"
+
 echo "AeroOS verification passed: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"

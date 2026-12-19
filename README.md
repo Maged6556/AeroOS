@@ -1,10 +1,10 @@
 # AeroOS
 
-AeroOS is an experimental, freestanding x86_64 kernel project. The current
-tree is an early bootable kernel skeleton: Limine loads the kernel, which
-reports basic boot capabilities and runs C, C++, Rust, and assembly ABI smoke
-checks before halting. Several bounded policy modules are also present, but
-they are not yet connected to a user-space or syscall interface.
+AeroOS is an experimental, freestanding x86_64 kernel project. Limine loads
+the kernel, which initializes an IDT and TSS, reports basic boot capabilities,
+runs C, C++, Rust, and assembly ABI smoke checks, and displays an interactive
+framebuffer menu. Several bounded policy modules are also present, but they
+are not yet connected to user processes or a syscall interface.
 
 This repository describes the implementation as it exists today. It does not
 claim to be a complete operating system or to support physical hardware yet.
@@ -12,13 +12,16 @@ claim to be a complete operating system or to support physical hardware yet.
 ## Current status
 
 - x86_64 kernel entry and linker layout, booted through Limine.
+- IDT exception handlers and a dedicated double-fault stack.
 - Early COM1 serial diagnostics and boot capability probes.
+- Framebuffer menu with keyboard navigation and PS/2 mouse input polling.
 - Freestanding C and C++, a `no_std` Rust static library, and x86_64 assembly.
 - Host-side contract tests for policy, clipboard, and configuration code.
 - A bounded configuration parser with safe defaults. The boot path does not
   yet load `config/aero.conf`.
-- No IDT, Ring 3 applications, syscall interface, process isolation, scheduler,
+- No Ring 3 applications, syscall interface, process isolation, scheduler,
   VFS, or physical page allocator yet.
+- The menu is a kernel interface, not a user-space desktop or application suite.
 - No physical hardware has been tested; see [docs/HCL.md](docs/HCL.md).
 
 For the implementation boundaries and boot flow, see

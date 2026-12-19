@@ -1,7 +1,7 @@
 # AeroOS architecture snapshot
 
 This document describes the checked-in implementation, not the longer-term
-design. The current tree is an early x86_64 kernel skeleton booted by Limine.
+design. The current tree is an early x86_64 kernel booted by Limine.
 
 ## Boot and trust boundaries
 
@@ -9,11 +9,13 @@ design. The current tree is an early x86_64 kernel skeleton booted by Limine.
 flowchart TD
     FW[BIOS or UEFI] --> L[Limine]
     L --> E[_start: Ring 0 entry]
-    E --> K[kernel_main]
+    E --> I[GDT TSS and IDT setup]
+    I --> K[kernel_main]
     K --> B[boot_caps CPUID and Limine framebuffer probe]
     K --> C[COM1 diagnostics]
     K --> P[polyglot ABI smoke calls]
-    K --> H[halt loop]
+    K --> U[polled framebuffer menu]
+    I -. CPU exception .-> X[serial panic; double fault IST stack]
     K -. not wired at boot .-> F[aero.conf parser and defaults]
     U[Future Ring 3 applications] -. no syscall boundary yet .-> G[app_gate policy]
 ```
@@ -23,11 +25,14 @@ text, read-only data, and writable data in separate ELF load segments. This is
 an ELF-level W^X layout; page-table enforcement has not been implemented or
 verified.
 
-The kernel currently has no IDT, Ring 3 transition, syscall interface, process
-address spaces, scheduler, VFS, physical page allocator, or user-pointer copy
-boundary. Limine copies `config/aero.conf` into the ISO, but the kernel does not
-load that file. `aero_conf_parse` is a host/kernel parser with safe defaults;
-boot-time configuration activation remains future work.
+The kernel installs exception gates for CPU vectors 0 through 31. A TSS
+provides a dedicated IST stack for double faults. Maskable interrupts remain
+disabled; keyboard and PS/2 mouse input are polled by the menu. There is no
+Ring 3 transition, syscall interface, process address space, scheduler, VFS,
+physical page allocator, or user-pointer copy boundary. Limine copies
+`config/aero.conf` into the ISO, but the kernel does not load that file.
+`aero_conf_parse` is a host/kernel parser with safe defaults; boot-time
+configuration activation remains future work.
 
 ## Existing policy and IPC code
 
@@ -40,8 +45,9 @@ boot-time configuration activation remains future work.
 - Rust is a `no_std` static library; C++ is freestanding with exceptions and
   RTTI disabled; the TSC helper is x86_64 assembly. The kernel calls their C ABI
   hooks during its boot smoke check.
-- COM1 is the available early diagnostic path. A general exception/IDT panic
-  path and persistent crash records are not implemented.
+- COM1 is the available early diagnostic path. Exception panics report the
+  exception name, RIP, CR2, and error code; persistent crash records are not
+  implemented.
 
 ## Optional feature path
 

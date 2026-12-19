@@ -12,6 +12,9 @@ working hardware or boot support.
   retain safe defaults on missing or invalid input.
 - Add IDT exception entries for at least `#PF`, `#GP`, and `#DF`; verify panic
   diagnostics and a dedicated double-fault stack.
+- Current status: exception gates for vectors 0–31 and a TSS IST stack for
+  `#DF` are installed. `tools/verify.sh` intentionally triggers `#UD` and checks
+  the serial panic report. Boot-time `aero.conf` loading remains incomplete.
 - Keep host tests for app admission, KID lock, Deep Freezer, display policy,
   clipboard, and configuration parsing passing under `-Werror`.
 - Record each real machine test and fallback in the hardware compatibility
@@ -21,16 +24,16 @@ working hardware or boot support.
 report, and documented hardware results or an explicit no-hardware-tested
 status.
 
-## v0.2 — memory, read-only files, and interactive input
+## v0.2 — memory, read-only files, and interrupt-safe input
 
 - Parse and validate the Limine memory map before allocating physical pages.
 - Add a bounded PMM, kernel stack guard page, and allocation boundary checks.
 - Load a read-only initrd and expose a small VFS read interface for configuration
   and resources.
-- Add interrupt-safe PS/2 input with a fixed ring buffer; keep parsing and
-  command execution outside IRQ context.
-- Implement the first framebuffer console and dirty-rectangle updates, with a
-  serial/text fallback when no usable LFB exists.
+- Replace menu polling with interrupt-safe PS/2 input and a fixed ring buffer;
+  keep parsing and command execution outside IRQ context.
+- Extend the framebuffer menu into a console with dirty-rectangle updates and
+  a serial/text fallback when no usable LFB exists.
 
 **Exit evidence:** allocator boundary tests, malformed-initrd tests, QEMU input
 logs, W^X/page-table checks, and an LFB fallback case.

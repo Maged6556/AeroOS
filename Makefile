@@ -30,8 +30,10 @@ KERNEL := aero-kernel
 ISO := aero-os.iso
 PANIC_KERNEL := build/aero-kernel-panic
 PANIC_ISO := build/aero-panic-test.iso
+EXCEPTION_KERNEL := build/aero-kernel-exception-test
+EXCEPTION_ISO := build/aero-exception-test.iso
 
-.PHONY: all iso clean rust-lib test-host panic-test-iso
+.PHONY: all iso clean rust-lib test-host panic-test-iso exception-test-iso
 
 all: $(KERNEL)
 
@@ -41,7 +43,8 @@ $(KERNEL): $(OBJS) $(RUST_LIB) linker.ld
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-src/core/kernel.o: src/abi/polyglot_abi.h src/core/aero_conf.h src/core/panic.h
+src/core/kernel.o: src/abi/polyglot_abi.h src/core/aero_conf.h src/core/panic.h src/arch/interrupts.h
+src/arch/interrupts.o: src/arch/interrupts.h src/core/panic.h
 src/sys/deep_freeze.o: src/ipc/clip_ipc.h
 src/ipc/clip_ipc.o: src/ipc/clip_ipc.h src/sec/app_gate.h
 src/sec/app_gate.o: src/sec/app_gate.h
@@ -91,7 +94,7 @@ iso: $(KERNEL)
 	xorriso -as mkisofs -R -r -J -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label $(ISO_STAGE)/ -o $(ISO)
 	$(LIMINE_DIR)/limine bios-install $(ISO)
 
-build/kernel-panic-test.o: src/core/kernel.c src/core/panic.h src/abi/polyglot_abi.h
+build/kernel-panic-test.o: src/core/kernel.c src/core/panic.h src/abi/polyglot_abi.h src/arch/interrupts.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) -DAERO_PANIC_TEST -c -o $@ $<
 
@@ -105,10 +108,26 @@ panic-test-iso: iso $(PANIC_KERNEL)
 	xorriso -as mkisofs -R -r -J -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label build/panic-iso-root/ -o $(PANIC_ISO)
 	$(LIMINE_DIR)/limine bios-install $(PANIC_ISO)
 
+build/kernel-exception-test.o: src/core/kernel.c src/core/panic.h src/abi/polyglot_abi.h src/arch/interrupts.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) -DAERO_EXCEPTION_TEST -c -o $@ $<
+
+$(EXCEPTION_KERNEL): $(filter-out src/core/kernel.o,$(OBJS)) build/kernel-exception-test.o $(RUST_LIB) linker.ld
+	$(LD) $(LDFLAGS) -o $@ $(filter-out src/core/kernel.o,$(OBJS)) build/kernel-exception-test.o $(RUST_LIB)
+
+exception-test-iso: iso $(EXCEPTION_KERNEL)
+	rm -rf build/exception-iso-root
+	cp -a $(ISO_STAGE) build/exception-iso-root
+	cp $(EXCEPTION_KERNEL) build/exception-iso-root/boot/aero-kernel
+	xorriso -as mkisofs -R -r -J -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label build/exception-iso-root/ -o $(EXCEPTION_ISO)
+	$(LIMINE_DIR)/limine bios-install $(EXCEPTION_ISO)
+
 clean:
 	rm -f $(OBJS) $(KERNEL) $(ISO)
 	rm -f $(PANIC_KERNEL) build/kernel-panic-test.o $(PANIC_ISO)
+	rm -f $(EXCEPTION_KERNEL) build/kernel-exception-test.o $(EXCEPTION_ISO)
 	rm -f $(HOST_TEST)
 	rm -rf $(ISO_STAGE)
 	rm -rf build/panic-iso-root
+	rm -rf build/exception-iso-root
 	rm -rf $(RUST_DIR)/target

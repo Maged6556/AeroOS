@@ -1,4 +1,5 @@
 #include "arch/boot_caps.h"
+#include "arch/interrupts.h"
 #include "arch/serial.h"
 #include "abi/polyglot_abi.h"
 #include "core/aero_conf.h"
@@ -46,6 +47,10 @@ void kernel_main(void)
     serial_ready = serial_com1_init();
     if (serial_ready)
         serial_com1_write("AeroOS: early COM1 boot log\r\n");
+    arch_interrupts_init();
+#ifdef AERO_EXCEPTION_TEST
+    __asm__ volatile("ud2");
+#endif
 #ifdef AERO_PANIC_TEST
     aero_panic("intentional panic test", 0, 0, 0);
 #endif
