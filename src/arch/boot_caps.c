@@ -14,7 +14,27 @@ struct limine_firmware_type_request {
 struct limine_framebuffer_response {
     uint64_t revision;
     uint64_t framebuffer_count;
-    void *framebuffers;
+    struct limine_framebuffer **framebuffers;
+};
+
+struct limine_framebuffer {
+    void *address;
+    uint64_t width;
+    uint64_t height;
+    uint64_t pitch;
+    uint16_t bpp;
+    uint8_t memory_model;
+    uint8_t red_mask_size;
+    uint8_t red_mask_shift;
+    uint8_t green_mask_size;
+    uint8_t green_mask_shift;
+    uint8_t blue_mask_size;
+    uint8_t blue_mask_shift;
+    uint8_t unused[7];
+    uint64_t edid_size;
+    void *edid;
+    uint64_t mode_count;
+    void *modes;
 };
 
 struct limine_framebuffer_request {
@@ -100,4 +120,32 @@ void boot_caps_detect(boot_caps_t *caps)
             caps->available |= BOOT_CAP_FRAMEBUFFER;
     }
     caps->has_lfb = (caps->available & BOOT_CAP_FRAMEBUFFER) != 0;
+}
+
+int boot_framebuffer_primary(boot_framebuffer_t *framebuffer)
+{
+    struct limine_framebuffer_response *response = framebuffer_request.response;
+    struct limine_framebuffer *source;
+
+    if (framebuffer == 0 || response == 0 || response->framebuffer_count == 0 ||
+        response->framebuffers == 0 || response->framebuffers[0] == 0)
+        return 0;
+
+    source = response->framebuffers[0];
+    if (source->address == 0 || source->width == 0 || source->height == 0 ||
+        source->pitch == 0 || source->bpp != 32 || source->memory_model != 1)
+        return 0;
+
+    framebuffer->address = source->address;
+    framebuffer->width = source->width;
+    framebuffer->height = source->height;
+    framebuffer->pitch = source->pitch;
+    framebuffer->bpp = source->bpp;
+    framebuffer->red_mask_size = source->red_mask_size;
+    framebuffer->red_mask_shift = source->red_mask_shift;
+    framebuffer->green_mask_size = source->green_mask_size;
+    framebuffer->green_mask_shift = source->green_mask_shift;
+    framebuffer->blue_mask_size = source->blue_mask_size;
+    framebuffer->blue_mask_shift = source->blue_mask_shift;
+    return 1;
 }

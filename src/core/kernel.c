@@ -50,6 +50,7 @@ void kernel_main(void)
     aero_panic("intentional panic test", 0, 0, 0);
 #endif
     boot_caps_detect(&caps);
+    boot_framebuffer_draw_splash();
     aero_config_defaults(&config);
     rust_abi = aero_rust_abi_version();
     utf8_status = aero_rust_validate_utf8_len(utf8_probe, sizeof(utf8_probe));

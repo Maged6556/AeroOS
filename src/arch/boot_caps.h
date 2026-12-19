@@ -31,4 +31,20 @@ typedef struct {
     uint8_t reserved[3];
 } boot_caps_t;
 
+typedef struct {
+    volatile uint8_t *address;
+    uint64_t width;
+    uint64_t height;
+    uint64_t pitch;
+    uint16_t bpp;
+    uint8_t red_mask_size;
+    uint8_t red_mask_shift;
+    uint8_t green_mask_size;
+    uint8_t green_mask_shift;
+    uint8_t blue_mask_size;
+    uint8_t blue_mask_shift;
+} boot_framebuffer_t;
+
 void boot_caps_detect(boot_caps_t *caps);
+int boot_framebuffer_primary(boot_framebuffer_t *framebuffer);
+void boot_framebuffer_draw_splash(void);
