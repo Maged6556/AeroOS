@@ -31,6 +31,9 @@ jobs:
           mkdir -p third_party/limine
           tar -xJf "$archive" --strip-components=1 -C third_party/limine
 
+      - name: Build Limine host installer
+        run: make -C third_party/limine
+
       - name: Install kernel Rust target
         run: rustup target add x86_64-unknown-none
 
