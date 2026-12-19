@@ -4,6 +4,12 @@
 _start:
     cli
     cld
+    movq %cr0, %rax
+    andq $-13, %rax
+    movq %rax, %cr0
+    movq %cr4, %rax
+    orq $0x600, %rax
+    movq %rax, %cr4
     leaq kernel_stack_top(%rip), %rsp
     andq $-16, %rsp
     xorq %rbp, %rbp
