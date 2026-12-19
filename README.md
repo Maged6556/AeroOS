@@ -34,10 +34,15 @@ For the implementation boundaries and boot flow, see
 [ARCHITECTURE.md](ARCHITECTURE.md). Planned milestones and their acceptance
 evidence are in [ROADMAP.md](ROADMAP.md).
 
+Release snapshots, artifact checksums, and the tested rebuild environment are
+recorded in [docs/ARCHIVE.md](docs/ARCHIVE.md). The current milestone is
+archived as a reproducible reference; this does not mark the project frozen.
+
 ## Build requirements
 
 Building the kernel requires a C compiler, C++ compiler, GNU binutils, Cargo,
-and the Rust `x86_64-unknown-none` target. Building a bootable ISO additionally
+and the Rust 1.100.1 `x86_64-unknown-none` toolchain pinned in
+`rust-toolchain.toml`. Building a bootable ISO additionally
 requires the Limine binary release files, `xorriso`, and Limine's `limine`
 installer executable. The Makefile expects Limine files under
 `third_party/limine` by default; set `LIMINE_DIR` and, if needed, `LIMINE_EFI`

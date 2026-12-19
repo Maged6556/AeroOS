@@ -1,0 +1,9 @@
+*.o
+/aero-kernel
+/aero-os.iso
+/iso/boot/aero-kernel
+/build/
+/third_party/limine/*
+!/third_party/limine/SOURCE.md
+!/third_party/limine/release.sha256
+/rust/aero_core/target/

@@ -6,6 +6,9 @@ LD ?= ld
 CARGO ?= cargo
 RUST_TARGET ?= x86_64-unknown-none
 RUSTFLAGS ?= -C code-model=kernel -C no-redzone=yes -C target-cpu=x86-64
+# Stable ISO metadata timestamp; override when producing a dated development image.
+SOURCE_DATE_EPOCH ?= 1767225600
+export SOURCE_DATE_EPOCH
 
 CFLAGS := -ffreestanding -fno-stack-protector -fno-pie -march=x86-64 -mcmodel=kernel -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-red-zone -Wall -Wextra -Werror -O2 -Isrc
 CXXFLAGS := -ffreestanding -fno-stack-protector -fno-pie -march=x86-64 -mcmodel=kernel -mno-red-zone -fno-exceptions -fno-rtti -fno-use-cxa-atexit -fno-unwind-tables -fno-asynchronous-unwind-tables -Wall -Wextra -Werror -O2 -Isrc
@@ -75,7 +78,7 @@ test-host: $(HOST_TEST)
 
 $(RUST_LIB): $(RUST_DIR)/Cargo.toml $(RUST_DIR)/src/lib.rs
 	@command -v "$(CARGO)" >/dev/null 2>&1 || { echo "Rust toolchain missing: install cargo/rustc and target $(RUST_TARGET)" >&2; exit 127; }
-	RUSTFLAGS="$(RUSTFLAGS)" $(CARGO) build --manifest-path $(RUST_DIR)/Cargo.toml --release --target $(RUST_TARGET)
+	RUSTFLAGS="$(RUSTFLAGS)" $(CARGO) build --locked --manifest-path $(RUST_DIR)/Cargo.toml --release --target $(RUST_TARGET)
 	@test -f "$@" || { echo "Rust build did not produce $@" >&2; exit 1; }
 
 $(INITRD_ARCHIVE): config/aero.conf config/os-release
@@ -101,7 +104,7 @@ iso: $(KERNEL) $(INITRD_ARCHIVE)
 	cp $(LIMINE_DIR)/limine-uefi-cd.bin $(ISO_STAGE)/boot/limine/
 	cp $(LIMINE_DIR)/limine-bios.sys $(ISO_STAGE)/boot/limine/
 	cp $(LIMINE_EFI) $(ISO_STAGE)/EFI/BOOT/BOOTX64.EFI
-	xorriso -as mkisofs -R -r -J -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label $(ISO_STAGE)/ -o $(ISO)
+	xorriso -as mkisofs -R -r -J --set_all_file_dates $(SOURCE_DATE_EPOCH) -b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table -hfsplus -apm-block-size 2048 --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label $(ISO_STAGE)/ -o $(ISO)
 	$(LIMINE_DIR)/limine bios-install $(ISO)
 
 build/kernel-panic-test.o: src/core/kernel.c src/core/panic.h src/abi/polyglot_abi.h src/arch/interrupts.h
