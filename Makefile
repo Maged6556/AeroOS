@@ -5,10 +5,10 @@ AS := $(CC)
 LD ?= ld
 CARGO ?= cargo
 RUST_TARGET ?= x86_64-unknown-none
-RUSTFLAGS ?= -C code-model=kernel -C no-redzone=yes
+RUSTFLAGS ?= -C code-model=kernel -C no-redzone=yes -C target-cpu=x86-64
 
-CFLAGS := -ffreestanding -fno-stack-protector -fno-pie -mcmodel=kernel -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-red-zone -Wall -Wextra -Werror -O2 -Isrc
-CXXFLAGS := -ffreestanding -fno-stack-protector -fno-pie -mcmodel=kernel -mno-red-zone -fno-exceptions -fno-rtti -fno-use-cxa-atexit -fno-unwind-tables -fno-asynchronous-unwind-tables -Wall -Wextra -Werror -O2 -Isrc
+CFLAGS := -ffreestanding -fno-stack-protector -fno-pie -march=x86-64 -mcmodel=kernel -fno-unwind-tables -fno-asynchronous-unwind-tables -mno-red-zone -Wall -Wextra -Werror -O2 -Isrc
+CXXFLAGS := -ffreestanding -fno-stack-protector -fno-pie -march=x86-64 -mcmodel=kernel -mno-red-zone -fno-exceptions -fno-rtti -fno-use-cxa-atexit -fno-unwind-tables -fno-asynchronous-unwind-tables -Wall -Wextra -Werror -O2 -Isrc
 LDFLAGS := -nostdlib -static -z noexecstack -T linker.ld
 ASFLAGS := -ffreestanding -fno-stack-protector -fno-pie -mno-red-zone -Wa,--noexecstack
 HOST_CFLAGS := -std=c11 -Wall -Wextra -Werror -O2 -Isrc

@@ -19,7 +19,7 @@ jobs:
       - name: Install ISO tooling
         run: |
           sudo apt-get update
-          sudo apt-get install --yes xorriso
+          sudo apt-get install --yes qemu-system-x86 xorriso
 
       - name: Install Limine binary release
         run: |
@@ -39,6 +39,19 @@ jobs:
 
       - name: Build bootable ISO
         run: make -j2 iso
+
+      - name: Boot ISO in QEMU
+        run: |
+          log=build/qemu-serial.log
+          timeout --foreground 15s qemu-system-x86_64 \
+            -machine q35 -m 128M -cdrom aero-os.iso -boot order=d \
+            -display none -monitor none -no-reboot -no-shutdown \
+            -serial "file:$log" || test "$?" -eq 124
+          if ! grep -q 'AeroOS: polyglot C ABI ready' "$log"; then
+            cat "$log"
+            echo "QEMU did not reach the kernel ABI-ready marker" >&2
+            exit 1
+          fi
 
       - name: Upload bootable ISO
         uses: actions/upload-artifact@v4
